@@ -16,14 +16,14 @@ onmessage = async ({ data }) => {
       instance.exports.trtos_start();
     } else {
       let brk = 1024;
+      const alloc = n => { const ptr = brk; brk += (n + 7) & ~7; return ptr; };
       const str = s => {                       // copy a JS string into process memory
-        const b = new TextEncoder().encode(s + '\0'), ptr = brk;
+        const b = new TextEncoder().encode(s + "\0"), ptr = alloc(b.length);
         new Uint8Array(memory.buffer).set(b, ptr);
-        brk += b.length;
         return ptr;
       };
       const AsyncFunction = (async () => {}).constructor;
-      await new AsyncFunction('trtos_proc', new TextDecoder().decode(image))({ syscall, str, abi });
+      await new AsyncFunction('trtos_proc', new TextDecoder().decode(image))({ syscall, str, alloc, memory, abi });
     }
     syscall(abi.SYS.exit, 0);
   } catch (e) {
