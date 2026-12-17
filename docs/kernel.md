@@ -31,7 +31,7 @@ The stub resolves at init's first syscall; on failure it kills processes and the
 
 ## Devices
 - `/dev/console`: writes go to the browser console; reads return end of file.
-- `/dev/fb0`: root only. 640x480, bytes R,G,B,A. write/lseek; each write repaints. `TRTOS_FBIOGET_SIZE` ioctl returns two u32: width, height.
+- `/dev/fb0`: root only. bytes R,G,B,A. The canvas fills the window; resolution is fixed at first open (window size x devicePixelRatio), so programs must ask for it. A later resize only letterboxes: no resize events or mode change yet. write/lseek; each write repaints the rows it touched. `TRTOS_FBIOGET_SIZE` ioctl returns two u32: width, height.
 
 ## Adding a syscall
 Add it to `abi/syscalls.json`, run tools/gen_abi.py, implement in syscall.js.

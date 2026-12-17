@@ -13,5 +13,5 @@ Returning from either exits with status 0.
 
 ## Programs
 - `rootfs/image/sbin/init` (JS): fds 0-2 are the console. Spawns `/bin/trtos_hello`, reaps, then sleeps forever.
-- `user/trtos_hello.c`: draws the "trtos!" box with its own 5x7 glyphs.
+- `user/trtos_hello.c`: draws the "trtos!" box centred and scaled to the screen, with its own 5x7 glyphs, one row per write.
 - `tools/test_init.js`: replaces init in the test rootfs; exercises file syscalls and permissions.
