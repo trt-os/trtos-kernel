@@ -1,0 +1,8 @@
+// PID 1: start the hello program, then reap children forever.
+const { syscall, str, abi: { SYS, E } } = trtos_proc;
+const say = s => syscall(SYS.write, 1, str(s), new TextEncoder().encode(s).length);
+const pid = syscall(SYS.trtos_spawn, str('/bin/trtos_hello'));
+if (pid < 0) say('init: cannot start /bin/trtos_hello, error ' + -pid);
+while (syscall(SYS.wait4, -1, 0, 0, 0) !== -E.ECHILD);
+say('init: no children left, idling');
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
