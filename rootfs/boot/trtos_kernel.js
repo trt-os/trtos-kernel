@@ -1,7 +1,7 @@
 // Kernel stub. Loads the /boot core, mounts the root image, then loads modules from inside it.
 if (!crossOriginIsolated) throw Error('page is not cross-origin isolated (COOP/COEP headers missing)');
 const { readFile } = trtos_ctx;
-const ABI_VERSION = 1;
+const ABI_VERSION = 2;
 const AsyncFunction = (async () => {}).constructor;
 const decode = b => new TextDecoder().decode(b);
 const core = async name => decode(await readFile('/boot/trtos_core/' + name + '.js'));
@@ -29,13 +29,14 @@ const rootfs = (op, args) => new Promise((ok, no) => {
 let modules = {};
 const destroy = () => {
   modules.proc?.killAll();
+  modules.input?.destroy();
   modules.fb?.destroy();
   fsWorker.terminate();                       // releases the image lock
 };
 try {
   const opfs = await load(await core('trtos_opfsfs'), { fail });
   const mounts = { '/boot': opfs(['boot']), '/mnt/opfs': opfs([]) };
-  await rootfs('trtos_mount', [[...Object.keys(mounts), '/dev/console', '/dev/fb0']]);
+  await rootfs('trtos_mount', [[...Object.keys(mounts), '/dev/console', '/dev/fb0', '/dev/input0']]);
   const devices = new Map();                  // path -> () => file object
   const vfs = await load(await core('trtos_vfs'), { abi, rootfs, mounts, devices, fail });
   const root = { uid: 0, gid: 0 };
@@ -50,9 +51,11 @@ try {
     return (modules[name] = m.init({ abi, vfs, fail, ...ctx }));
   };
   const fb = await module('fb', { devices });
-  await module('devices', { devices, fb });
+  const { base } = await module('devices', { devices, fb });
+  await module('input', { devices, fb, base });
+  const pipe = await module('pipe', { base });
   const proc = await module('proc', { workerSource: await source('proc_worker') });
-  const syscall = await module('syscall', { proc });
+  const syscall = await module('syscall', { proc, pipe });
   proc.setHandler(syscall.handle);
   await proc.boot('/sbin/init', '/dev/console');
 } catch (e) {

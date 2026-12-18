@@ -6,7 +6,7 @@ covers: `rootfs/boot/trtos_core/trtosfs.js` `rootfs/boot/trtos_core/trtos_fs_wor
 | `/` | trtosfs image, OPFS file `trtos_root.img` |
 | `/boot` | plain OPFS `/boot` (kernel core) |
 | `/mnt/opfs` | plain OPFS root |
-| `/dev/console`, `/dev/fb0` | devices |
+| `/dev/console`, `/dev/fb0`, `/dev/input0` | devices |
 
 Mount points need a placeholder in the image (tools/mkimage.mjs creates them).
 

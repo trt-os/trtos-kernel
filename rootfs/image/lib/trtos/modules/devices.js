@@ -1,4 +1,6 @@
-// Registers /dev files. A device file object has the same methods as a vfs file object.
+// Registers /dev files. A device file object has the same methods as a vfs file object, plus optional
+// poll() -> POLL* bits and watch(cb) -> unwatch (cb runs once on the next change); without them it is always ready.
+// Returns { base }: the builder for device-like file objects, shared with the input and pipe modules.
 function init({ abi: { C }, devices, fb, fail }) {
   const base = (rdev, extra) => ({
     refs: 1,
@@ -27,7 +29,8 @@ function init({ abi: { C }, devices, fb, fail }) {
         const to = off + (whence === C.SEEK_CUR ? f.pos : whence === C.SEEK_END ? fb.size : 0);
         return to < 0 ? fail('EINVAL') : (f.pos = to);
       },
-      ioctl: (request, view, ptr) => {
+      ioctl: async (request, view, ptr) => {
+        if (request === C.TRTOS_FBIO_PRESENT) { await fb.present(); return 0; }
         if (request !== C.TRTOS_FBIOGET_SIZE) fail('ENOTTY');
         if (ptr < 0 || ptr + 8 > view.byteLength) fail('EFAULT');
         view.setUint32(ptr, fb.width, true);
@@ -37,6 +40,6 @@ function init({ abi: { C }, devices, fb, fail }) {
     });
     return f;
   });
-  return {};
+  return { base };
 }
-return { trtos_abi_version: 1, init };
+return { trtos_abi_version: 2, init };

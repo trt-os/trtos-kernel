@@ -1,5 +1,5 @@
 // Syscall dispatch. Return a number to reply, undefined to never reply (exit). Errors: fail('ENAME').
-function init({ abi: { SYS, E, C }, vfs, proc, fail }) {
+function init({ abi: { SYS, E, C }, vfs, proc, pipe, fail }) {
   function bytes(p, ptr, len) {
     const all = new Uint8Array(p.memory.buffer);
     return ptr >= 0 && len >= 0 && ptr + len <= all.length ? all.subarray(ptr, ptr + len) : fail('EFAULT');
@@ -43,6 +43,37 @@ function init({ abi: { SYS, E, C }, vfs, proc, fail }) {
       used += size;
     }
     return used;
+  }
+
+  // pollfd array: { i32 fd, i16 events, i16 revents }. Files without poll() are always ready.
+  // Blocks (returns a promise) until some fd has events or the timeout passes. Watchers are one-shot, so every wake-up rescans.
+  async function poll(p, fdsp, nfds, timeout) {
+    if (nfds < 0 || nfds > 1024) fail('EINVAL');
+    bytes(p, fdsp, nfds * 8);
+    const deadline = timeout < 0 ? Infinity : Date.now() + timeout;
+    for (;;) {
+      const view = new DataView(p.memory.buffer, fdsp, nfds * 8), watching = [];
+      let ready = 0;
+      for (let i = 0; i < nfds; i++) {
+        const fd = view.getInt32(i * 8, true), events = view.getInt16(i * 8 + 4, true), f = fd >= 0 && p.fds[fd];
+        let revents = 0;
+        if (fd >= 0) {
+          if (!f) revents = C.POLLNVAL;
+          else revents = (f.poll ? f.poll() : C.POLLIN | C.POLLOUT) & (events | C.POLLERR | C.POLLHUP);
+        }
+        view.setInt16(i * 8 + 6, revents, true);
+        if (revents) ready++;
+        else if (f && f.watch) watching.push(f);
+      }
+      if (ready || Date.now() >= deadline) return ready;
+      let timer, unwatch = [];
+      await new Promise(wake => {
+        unwatch = watching.map(f => f.watch(wake));
+        if (deadline !== Infinity) timer = setTimeout(wake, deadline - Date.now());
+      });
+      clearTimeout(timer);
+      unwatch.forEach(off => off());
+    }
   }
 
   const calls = {
@@ -116,6 +147,20 @@ function init({ abi: { SYS, E, C }, vfs, proc, fail }) {
       await vfs.rootOnly('chown', p.cred, [name], name, uid, gid, true);
       return 0;
     },
+    [SYS.pipe2]: (p, fdsp, flags) => {
+      if (flags) fail('EINVAL');
+      bytes(p, fdsp, 8);
+      const ends = pipe.create(), fds = [];
+      for (const f of ends) {
+        let fd = 0;
+        while (p.fds[fd] || fds.includes(fd)) fd++;
+        fds.push(fd);
+      }
+      ends.forEach((f, i) => { p.fds[fds[i]] = f; });
+      fds.forEach((fd, i) => new DataView(p.memory.buffer).setInt32(fdsp + i * 4, fd, true));
+      return 0;
+    },
+    [SYS.trtos_poll]: (p, fdsp, nfds, timeout) => poll(p, fdsp, nfds, timeout),
     [SYS.getuid]: p => p.cred.uid,
     [SYS.getgid]: p => p.cred.gid,
     [SYS.setuid]: (p, uid) => {
@@ -129,8 +174,8 @@ function init({ abi: { SYS, E, C }, vfs, proc, fail }) {
       return 0;
     },
     [SYS.exit]: (p, status) => { proc.exit(p, (status & 255) << 8); },
-    [SYS.wait4]: (p, pid, statusp, options) => options ? fail('EINVAL') : proc.wait(p, pid, statusp),
-    [SYS.trtos_spawn]: (p, pathp) => proc.spawn(path(p, C.AT_FDCWD, pathp), p),
+    [SYS.wait4]: (p, pid, statusp, options) => options & ~C.WNOHANG ? fail('EINVAL') : proc.wait(p, pid, statusp, options & C.WNOHANG),
+    [SYS.trtos_spawn]: (p, pathp, ...stdio) => proc.spawn(path(p, C.AT_FDCWD, pathp), p, stdio.slice(0, 3).map(fd => fd < 0 ? null : file(p, fd))),
   };
 
   async function handle(p, nr, args) {
@@ -144,4 +189,4 @@ function init({ abi: { SYS, E, C }, vfs, proc, fail }) {
   }
   return { handle };
 }
-return { trtos_abi_version: 1, init };
+return { trtos_abi_version: 2, init };

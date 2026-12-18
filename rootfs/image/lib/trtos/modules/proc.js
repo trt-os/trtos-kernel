@@ -13,11 +13,12 @@ function init({ abi, vfs, fail, workerSource }) {
     if (--file.refs === 0) await file.release();
   }
 
-  async function spawn(path, parent) {
+  // files: the child's fds 0-2 (file objects or null); the child gets nothing else from the parent but its credentials
+  async function spawn(path, parent, files) {
     const cred = parent.cred;
     const image = await vfs.exec(cred, path);
     const p = {
-      pid: nextPid++, ppid: parent.pid, cred: { ...cred }, fds: parent.fds.slice(),
+      pid: nextPid++, ppid: parent.pid, cred: { ...cred }, fds: files,
       exited: false, status: 0, waiter: null,
       memory: new WebAssembly.Memory({ initial: 64, maximum: 256, shared: true }),
       ctl: new Int32Array(new SharedArrayBuffer(8)),
@@ -61,12 +62,13 @@ function init({ abi, vfs, fail, workerSource }) {
     if (statusp) new DataView(parent.memory.buffer).setInt32(statusp, child.status, true);
     return child.pid;
   }
-  function wait(p, pid, statusp) {
+  function wait(p, pid, statusp, nohang) {
     if (statusp < 0 || statusp + 4 > p.memory.buffer.byteLength) fail('EFAULT');
     const children = [...table.values()].filter(c => c.ppid === p.pid && (pid === -1 || c.pid === pid));
     if (!children.length) fail('ECHILD');
     const done = children.find(c => c.exited);
     if (done) return reap(p, done, statusp);
+    if (nohang) return 0;
     return new Promise(resolve => { p.waiter = { pid, statusp, resolve }; });
   }
 
@@ -77,7 +79,7 @@ function init({ abi, vfs, fail, workerSource }) {
       const timer = setTimeout(() => no(Error('init made no syscall')), 5000);
       onBooted = () => { clearTimeout(timer); ok(); };
       onBootFail = e => { clearTimeout(timer); no(e); };
-      spawn(path, { pid: 0, cred, fds: [console0, console0, console0] }).catch(onBootFail);
+      spawn(path, { pid: 0, cred }, [console0, console0, console0]).catch(onBootFail);
     });
   }
 
@@ -87,4 +89,4 @@ function init({ abi, vfs, fail, workerSource }) {
     killAll: () => { for (const p of table.values()) p.worker.terminate(); table.clear(); },
   };
 }
-return { trtos_abi_version: 1, init };
+return { trtos_abi_version: 2, init };
