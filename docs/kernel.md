@@ -18,7 +18,7 @@ A module file returns `{ trtos_abi_version: 2, init(ctx) }`; the stub rejects ot
 | proc | workerSource | `boot spawn exit wait closeFile setHandler killAll` |
 | syscall | proc, pipe | `handle(process, nr, args)`; number = reply, undefined = no reply |
 
-`rootfs/image/lib/trtos/modules/proc_worker.js` is not a module: it is the source of every process Worker.
+`rootfs/image/lib/trtos/modules/proc_worker.js` is not a module: it is the source of every process Worker. It runs wasm (handing files with a `dylink.0` section to the dynamic linker, see `docs/userland.md`) and JS programs.
 
 The stub resolves at init's first syscall; on failure it kills processes and the fs worker, then throws.
 

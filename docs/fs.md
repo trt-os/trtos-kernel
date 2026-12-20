@@ -8,7 +8,7 @@ covers: `rootfs/boot/trtos_core/trtosfs.js` `rootfs/boot/trtos_core/trtos_fs_wor
 | `/mnt/opfs` | plain OPFS root |
 | `/dev/console`, `/dev/fb0`, `/dev/input0` | devices |
 
-Mount points need a placeholder in the image (tools/mkimage.mjs creates them).
+Mount points need a placeholder in the image (tools/mkimage.mjs creates them). It also installs the libraries, the linker, the programs, and any extra programs named on its command line (the test image's static hello).
 
 ## Pieces
 - `rootfs/boot/trtos_core/trtos_vfs.js`: `open at rootOnly exec`. Routes by path prefix; trtosfs returns `{redirect}` when a path or symlink crosses into a mount. Builds file objects (position, access mode). Paths with `..` always go through trtosfs for normalising.
