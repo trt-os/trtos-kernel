@@ -37,11 +37,11 @@ The stub resolves at init's first syscall; on failure it kills processes and the
 - `/dev/console`: writes go to the browser console; reads return end of file.
 - `/dev/fb0`: root only. bytes R,G,B,A. The canvas fills the window; resolution is fixed at first open (window size x devicePixelRatio), so programs must ask for it. A later resize only letterboxes: no resize events or mode change yet. write/lseek only fill a back buffer: nothing is shown until the `TRTOS_FBIO_PRESENT` ioctl, which paints every row written since the last present in one `putImageData` in the next animation frame (a 100 ms timer covers hidden tabs) and returns after that, so presenting once per frame paces a program to the display and the screen never shows half a frame. `TRTOS_FBIOGET_SIZE` ioctl returns two u32: width, height.
 
-- `/dev/input0`: root only. Read returns whole 16-byte events `{ i32 type, x, y, code }` (`TRTOS_EV_*`, see abi.md), blocking while there are none; use `trtos_poll` to wait with other fds. Pointer x,y are framebuffer pixels (letterboxing undone by `fb.point`); pointer events are dropped until `/dev/fb0` has been opened. Consecutive motion events are merged; the queue holds 256. Key code = Unicode code point, ASCII for Enter/Tab/Backspace/Escape/Delete, `TRTOS_KEY_*` for arrows; other keys are dropped. Right-click's browser menu is suppressed.
+- `/dev/input0`: root only. Read returns whole 16-byte events `{ i32 type, x, y, code }` (`TRTOS_EV_*`, see `abi.md` in the `trtos-abi` repo), blocking while there are none; use `trtos_poll` to wait with other fds. Pointer x,y are framebuffer pixels (letterboxing undone by `fb.point`); pointer events are dropped until `/dev/fb0` has been opened. Consecutive motion events are merged; the queue holds 256. Key code = Unicode code point, ASCII for Enter/Tab/Backspace/Escape/Delete, `TRTOS_KEY_*` for arrows; other keys are dropped. Right-click's browser menu is suppressed.
 - The canvas hides the browser's mouse cursor: a program that wants one draws it.
 
 ## Pipes
 `pipe2` (flags must be 0): 64 KiB, blocking only. A read returns what is there and blocks only while empty; a write of at most 4096 bytes is all or nothing, a bigger one blocks until everything is in. Write end is writable (POLLOUT) when 4096 bytes fit, so a write after POLLOUT never blocks. When all write ends are closed a reader gets end of file (POLLHUP).
 
 ## Adding a syscall
-Add it to `abi/syscalls.json`, run tools/gen_abi.py, implement in syscall.js.
+Add it to `syscalls.json` in the `trtos-abi` repo, run its generator (`gen_abi.py`), implement it in `syscall.js` here, then update the pinned versions in `trtos-image`.

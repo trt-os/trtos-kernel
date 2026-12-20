@@ -1,4 +1,4 @@
-covers: `rootfs/boot/trtos_core/trtosfs.js` `rootfs/boot/trtos_core/trtos_fs_worker.js` `rootfs/boot/trtos_core/trtos_vfs.js` `rootfs/boot/trtos_core/trtos_opfsfs.js` `tools/fs_lib.mjs` `tools/mkimage.mjs` `tools/test_fs.mjs`
+covers: `rootfs/boot/trtos_core/trtosfs.js` `rootfs/boot/trtos_core/trtos_fs_worker.js` `rootfs/boot/trtos_core/trtos_vfs.js` `rootfs/boot/trtos_core/trtos_opfsfs.js`
 
 # Files
 | path | backed by |
@@ -8,13 +8,13 @@ covers: `rootfs/boot/trtos_core/trtosfs.js` `rootfs/boot/trtos_core/trtos_fs_wor
 | `/mnt/opfs` | plain OPFS root |
 | `/dev/console`, `/dev/fb0`, `/dev/input0` | devices |
 
-Mount points need a placeholder in the image (tools/mkimage.mjs creates them). It also installs the libraries, the linker, the programs, and any extra programs named on its command line (the test image's static hello).
+Mount points need a placeholder in the image (`mkimage.mjs` in `trtos-image` creates them, and fills the image).
 
 ## Pieces
 - `rootfs/boot/trtos_core/trtos_vfs.js`: `open at rootOnly exec`. Routes by path prefix; trtosfs returns `{redirect}` when a path or symlink crosses into a mount. Builds file objects (position, access mode). Paths with `..` always go through trtosfs for normalising.
 - A backend is `(op, [cred, ...args]) -> Promise`. Ops: `open release read write fstat stat ftruncate fsync readdir mkdir unlink readlink`; root image only: `symlink link rename chmod chown exec`.
 - `rootfs/boot/trtos_core/trtos_fs_worker.js`: owns the image through a sync access handle (exclusive, so one tab). Kernel messages: `{trtos_id, op, args}` -> `{trtos_id, value}` or `{trtos_id, errno, message}`. Compacts at mount when over 1 MiB and more than half dead.
-- `rootfs/boot/trtos_core/trtosfs.js`: synchronous filesystem core over a `{size read write truncate flush}` disk. Also used by the image builder and tests in Node.
+- `rootfs/boot/trtos_core/trtosfs.js`: synchronous filesystem core over a `{size read write truncate flush}` disk. Also used by the image builder and the tests in `trtos-image`, in Node.
 - `rootfs/boot/trtos_core/trtos_opfsfs.js`: plain OPFS. Everything reads as root-owned 0644/0755; only uid 0 writes; no links, modes, owners or rename (EPERM/EXDEV). Each write is committed separately (slow for many small writes).
 
 ## On-disk format
