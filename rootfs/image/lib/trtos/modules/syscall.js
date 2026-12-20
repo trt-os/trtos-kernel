@@ -100,7 +100,7 @@ function init({ abi: { SYS, E, C }, vfs, proc, pipe, fail }) {
     },
     [SYS.write]: (p, fd, buf, len) => file(p, fd).write(bytes(p, buf, len).slice()),
     [SYS.lseek]: (p, fd, off, whence) => file(p, fd).lseek(off, whence),
-    [SYS.ioctl]: (p, fd, request, argp) => file(p, fd).ioctl(request, new DataView(p.memory.buffer), argp),
+    [SYS.ioctl]: (p, fd, request, argp) => file(p, fd).ioctl(request >>> 0, new DataView(p.memory.buffer), argp),
     [SYS.getdents64]: getdents,
     [SYS.fstat]: async (p, fd, statp) => putStat(p, statp, await file(p, fd).stat()),
     [SYS.fstatat]: async (p, dirfd, pathp, statp, flags) => {
