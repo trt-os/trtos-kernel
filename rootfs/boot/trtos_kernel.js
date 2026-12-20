@@ -36,7 +36,7 @@ const destroy = () => {
 try {
   const opfs = await load(await core('trtos_opfsfs'), { fail });
   const mounts = { '/boot': opfs(['boot']), '/mnt/opfs': opfs([]) };
-  await rootfs('trtos_mount', [[...Object.keys(mounts), '/dev/console', '/dev/fb0', '/dev/input0']]);
+  await rootfs('trtos_mount', [[...Object.keys(mounts), '/dev/console', '/dev/fb0', '/dev/input0', '/dev/ptmx']]);
   const devices = new Map();                  // path -> () => file object
   const vfs = await load(await core('trtos_vfs'), { abi, rootfs, mounts, devices, fail });
   const root = { uid: 0, gid: 0 };
@@ -54,6 +54,8 @@ try {
   const { base } = await module('devices', { devices, fb });
   await module('input', { devices, fb, base });
   const pipe = await module('pipe', { base });
+  const tty = await module('tty', {});
+  await module('pty', { devices, base, tty });
   const proc = await module('proc', { workerSource: await source('proc_worker') });
   const syscall = await module('syscall', { proc, pipe });
   proc.setHandler(syscall.handle);
